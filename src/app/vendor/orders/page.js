@@ -328,7 +328,7 @@ export default function VendorOrdersPage() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
+              <table className="w-full min-w-212.5 text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E5DFD3] text-[#777D76]">
                     <th className="px-3 py-3 font-medium">Order</th>
