@@ -26,6 +26,11 @@ const navigation = [
   { label: "Company", icon: "▧", href: "/admin/company" },
 ];
 
+const isVendorActive = (vendor) =>
+  vendor.is_active === true ||
+  vendor.is_active === 1 ||
+  vendor.is_active === "1";
+
 export default function AdminVendorsPage() {
   const router = useRouter();
 
@@ -38,13 +43,25 @@ export default function AdminVendorsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [updatingVendorId, setUpdatingVendorId] = useState(null);
   const [admin, setAdmin] = useState(null);
 
   const loadVendors = useCallback(async () => {
     try {
       setError("");
       const data = await apiRequest("/api/vendors");
-      setVendors(data.vendors || []);
+      const vendorList = data.vendors || [];
+
+      setVendors(vendorList);
+
+      setSelectedVendor((current) => {
+        if (!current) return null;
+
+        return (
+          vendorList.find((vendor) => vendor.vendor_id === current.vendor_id) ||
+          null
+        );
+      });
     } catch (err) {
       setError(err.message || "Unable to load vendors");
     } finally {
@@ -95,6 +112,9 @@ export default function AdminVendorsPage() {
       ),
     );
   }, [vendors, search]);
+
+  const activeVendors = vendors.filter(isVendorActive).length;
+  const inactiveVendors = vendors.length - activeVendors;
 
   const openCreateForm = () => {
     setEditingVendor(null);
@@ -151,24 +171,34 @@ export default function AdminVendorsPage() {
     }
   };
 
-  const deleteVendor = async (vendor) => {
+  const toggleVendorStatus = async (vendor) => {
+    const currentlyActive = isVendorActive(vendor);
+    const nextStatus = !currentlyActive;
+
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${vendor.company_name}?`,
+      nextStatus
+        ? `Are you sure you want to activate ${vendor.company_name}?`
+        : `Are you sure you want to deactivate ${vendor.company_name}? The vendor will lose account access, but existing products and stock will remain available.`,
     );
 
     if (!confirmed) return;
 
     try {
       setError("");
+      setUpdatingVendorId(vendor.vendor_id);
 
-      await apiRequest(`/api/vendors/${vendor.vendor_id}`, {
-        method: "DELETE",
+      await apiRequest(`/api/vendors/${vendor.vendor_id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          isActive: nextStatus,
+        }),
       });
 
-      setSelectedVendor(null);
       await loadVendors();
     } catch (err) {
-      setError(err.message || "Unable to delete vendor");
+      setError(err.message || "Unable to update vendor status");
+    } finally {
+      setUpdatingVendorId(null);
     }
   };
 
@@ -236,7 +266,7 @@ export default function AdminVendorsPage() {
               <p className="text-sm text-muted mb-2">Admin / Management</p>
               <h2 className="text-3xl font-semibold">Vendors Management</h2>
               <p className="text-sm text-muted mt-2">
-                Manage vendor businesses and their information.
+                Manage vendor businesses, account access and information.
               </p>
             </div>
 
@@ -254,10 +284,20 @@ export default function AdminVendorsPage() {
             </div>
           )}
 
-          <div className="mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <div className="bg-white border border-border rounded-xl p-5">
               <p className="text-sm text-muted">Total Vendors</p>
               <p className="text-3xl font-semibold mt-2">{vendors.length}</p>
+            </div>
+
+            <div className="bg-white border border-border rounded-xl p-5">
+              <p className="text-sm text-muted">Active Vendors</p>
+              <p className="text-3xl font-semibold mt-2">{activeVendors}</p>
+            </div>
+
+            <div className="bg-white border border-border rounded-xl p-5">
+              <p className="text-sm text-muted">Inactive Vendors</p>
+              <p className="text-3xl font-semibold mt-2">{inactiveVendors}</p>
             </div>
           </div>
 
@@ -301,30 +341,47 @@ export default function AdminVendorsPage() {
                       <th className="px-5 py-4 font-medium">Contact</th>
                       <th className="px-5 py-4 font-medium">Email</th>
                       <th className="px-5 py-4 font-medium">Business Type</th>
+                      <th className="px-5 py-4 font-medium">Status</th>
                       <th className="px-5 py-4 font-medium">Action</th>
                     </tr>
                   </thead>
+
                   <tbody className="divide-y divide-border">
-                    {filteredVendors.map((vendor) => (
-                      <tr key={vendor.vendor_id} className="hover:bg-sand/40">
-                        <td className="px-5 py-4 font-medium">
-                          {vendor.company_name}
-                        </td>
-                        <td className="px-5 py-4">{vendor.contact_name}</td>
-                        <td className="px-5 py-4">{vendor.email}</td>
-                        <td className="px-5 py-4">
-                          {vendor.business_type || "—"}
-                        </td>
-                        <td className="px-5 py-4">
-                          <button
-                            onClick={() => setSelectedVendor(vendor)}
-                            className="text-forest font-medium hover:underline"
-                          >
-                            View Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredVendors.map((vendor) => {
+                      const active = isVendorActive(vendor);
+
+                      return (
+                        <tr key={vendor.vendor_id} className="hover:bg-sand/40">
+                          <td className="px-5 py-4 font-medium">
+                            {vendor.company_name}
+                          </td>
+                          <td className="px-5 py-4">{vendor.contact_name}</td>
+                          <td className="px-5 py-4">{vendor.email}</td>
+                          <td className="px-5 py-4">
+                            {vendor.business_type || "—"}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                                active
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-red-50 text-red-700"
+                              }`}
+                            >
+                              {active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <button
+                              onClick={() => setSelectedVendor(vendor)}
+                              className="text-forest font-medium hover:underline"
+                            >
+                              View Details
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -343,6 +400,7 @@ export default function AdminVendorsPage() {
                   Vendor ID: {selectedVendor.vendor_id}
                 </p>
               </div>
+
               <button
                 onClick={() => setSelectedVendor(null)}
                 className="text-muted text-2xl leading-none"
@@ -360,6 +418,10 @@ export default function AdminVendorsPage() {
                 ["Phone", selectedVendor.phone],
                 ["Address", selectedVendor.address],
                 ["Business Type", selectedVendor.business_type],
+                [
+                  "Account Status",
+                  isVendorActive(selectedVendor) ? "Active" : "Inactive",
+                ],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -380,13 +442,28 @@ export default function AdminVendorsPage() {
               >
                 Edit Vendor
               </button>
+
               <button
-                onClick={() => deleteVendor(selectedVendor)}
-                className="flex-1 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm"
+                onClick={() => toggleVendorStatus(selectedVendor)}
+                disabled={updatingVendorId === selectedVendor.vendor_id}
+                className={`flex-1 rounded-lg px-4 py-3 text-sm disabled:opacity-60 ${
+                  isVendorActive(selectedVendor)
+                    ? "border border-red-200 text-red-700"
+                    : "border border-green-200 text-green-700"
+                }`}
               >
-                Delete Vendor
+                {updatingVendorId === selectedVendor.vendor_id
+                  ? "Updating..."
+                  : isVendorActive(selectedVendor)
+                    ? "Deactivate"
+                    : "Activate"}
               </button>
             </div>
+
+            <p className="text-xs text-muted mt-4">
+              Changing account status does not remove products or modify
+              existing stock.
+            </p>
           </div>
         </div>
       )}
@@ -406,6 +483,7 @@ export default function AdminVendorsPage() {
                   Enter the vendor business information.
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
@@ -449,6 +527,7 @@ export default function AdminVendorsPage() {
               >
                 Cancel
               </button>
+
               <button
                 type="submit"
                 disabled={saving}

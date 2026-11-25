@@ -26,6 +26,11 @@ const navigation = [
   { label: "Company", icon: "▧", href: "/admin/company" },
 ];
 
+const isBuyerActive = (vendor) =>
+  vendor.is_active === true ||
+  vendor.is_active === 1 ||
+  vendor.is_active === "1";
+
 export default function AdminBuyersPage() {
   const router = useRouter();
 
@@ -407,7 +412,11 @@ export default function AdminBuyersPage() {
               </button>
               <button
                 onClick={() => toggleStatus(selectedBuyer)}
-                className="flex-1 border border-border rounded-lg px-4 py-3 text-sm"
+                className={`flex-1 rounded-lg px-4 py-3 text-sm disabled:opacity-60 ${
+                  isBuyerActive(selectedBuyer)
+                    ? "border border-red-200 text-red-700"
+                    : "border border-green-200 text-green-700"
+                }`}
               >
                 {Boolean(selectedBuyer.is_active) ? "Deactivate" : "Activate"}
               </button>
