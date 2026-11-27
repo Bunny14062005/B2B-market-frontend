@@ -80,28 +80,22 @@ export default function VendorReviewsPage() {
       setLoading(true);
       setError("");
 
-      const [reviewData, productData, ownProductData] = await Promise.all([
+      const [reviewData, ownProductData] = await Promise.all([
         apiRequest("/api/reviews"),
-        apiRequest("/api/products"),
         apiRequest("/api/products/vendor/my-products"),
       ]);
 
       const allReviews = reviewData.reviews || [];
-      const allProducts = productData.products || [];
       const ownProducts = ownProductData.products || [];
 
       setReviews(allReviews);
-      setProducts(allProducts);
-
-      setOwnProductIds(ownProducts.map((product) => Number(product._id)));
+      setProducts(ownProducts);
     } catch (err) {
       setError(err.message || "Unable to load reviews");
     } finally {
       setLoading(false);
     }
   };
-
-  const [ownProductIds, setOwnProductIds] = useState([]);
 
   const logout = () => {
     sessionStorage.clear();
@@ -177,8 +171,12 @@ export default function VendorReviewsPage() {
 
         setSuccess("Review updated successfully.");
       } else {
-        if (!form.product) {
-          setError("Please select a product.");
+        const selectedProduct = products.find(
+          (product) => Number(product._id) === Number(form.product),
+        );
+
+        if (!selectedProduct) {
+          setError("Please select one of your own products.");
           return;
         }
 
@@ -232,6 +230,11 @@ export default function VendorReviewsPage() {
       (review) => Number(review.user?._id) === Number(user?.id),
     );
   }, [reviews, user]);
+
+  const ownProductIds = useMemo(
+    () => products.map((product) => Number(product._id)),
+    [products],
+  );
 
   const receivedReviews = useMemo(() => {
     return reviews.filter((review) =>
@@ -343,7 +346,7 @@ export default function VendorReviewsPage() {
 
           <button
             onClick={openAddForm}
-            disabled={products.length === 0}
+            disabled={loading || products.length === 0}
             className="rounded-lg bg-[#24483D] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#19382F] disabled:cursor-not-allowed disabled:opacity-50"
           >
             + Write a Review
@@ -364,18 +367,9 @@ export default function VendorReviewsPage() {
 
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            {
-              label: "Reviews Received",
-              value: receivedReviews.length,
-            },
-            {
-              label: "Average Rating",
-              value: `${averageRating} / 5`,
-            },
-            {
-              label: "Reviews Written",
-              value: ownReviews.length,
-            },
+            { label: "Reviews Received", value: receivedReviews.length },
+            { label: "Average Rating", value: `${averageRating} / 5` },
+            { label: "Reviews Written", value: ownReviews.length },
             {
               label: "Five-Star Reviews",
               value: ratingCounts.find((item) => item.rating === 5)?.count || 0,
