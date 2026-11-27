@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 
@@ -31,13 +32,20 @@ export default function VendorProductsPage() {
 
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+
   const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [actionId, setActionId] = useState(null);
+
   const [error, setError] = useState("");
+  const [categoryError, setCategoryError] = useState("");
   const [success, setSuccess] = useState("");
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -61,6 +69,7 @@ export default function VendorProductsPage() {
 
       setUser(parsedUser);
       loadProducts();
+      loadCategories();
     } catch {
       sessionStorage.clear();
       router.replace("/login");
@@ -75,9 +84,35 @@ export default function VendorProductsPage() {
       const data = await apiRequest("/api/products/vendor/my-products");
       setProducts(data.products || []);
     } catch (err) {
-      setError(err.message || "Unable to load products");
+      setError(err.message || "Unable to load products.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      setCategoriesLoading(true);
+      setCategoryError("");
+
+      const data = await apiRequest("/api/categories");
+
+      const categoryList = data.categories || [];
+
+      if (!Array.isArray(categoryList)) {
+        throw new Error("Invalid category response from server.");
+      }
+
+      const categoryNames = categoryList
+        .map((category) => category.name)
+        .filter((name) => typeof name === "string" && name.trim());
+
+      setCategories([...new Set(categoryNames)]);
+    } catch (err) {
+      setCategories([]);
+      setCategoryError(err.message || "Unable to load categories.");
+    } finally {
+      setCategoriesLoading(false);
     }
   };
 
@@ -90,22 +125,28 @@ export default function VendorProductsPage() {
     setEditingId(null);
     setForm(emptyForm);
     setError("");
+    setCategoryError("");
     setSuccess("");
     setShowForm(true);
   };
 
   const openEditForm = (product) => {
+    const productCategory =
+      typeof product.category === "object"
+        ? product.category?.name || ""
+        : product.category || "";
+
     setEditingId(product._id);
+
     setForm({
       name: product.name || "",
       price: String(product.price ?? ""),
       quantity: String(product.quantity ?? ""),
-      category:
-        typeof product.category === "object"
-          ? product.category?.name || ""
-          : product.category || "",
+      category: productCategory,
     });
+
     setError("");
+    setCategoryError("");
     setSuccess("");
     setShowForm(true);
   };
@@ -114,6 +155,7 @@ export default function VendorProductsPage() {
     setShowForm(false);
     setEditingId(null);
     setForm(emptyForm);
+    setCategoryError("");
   };
 
   const handleFormChange = (event) => {
@@ -133,27 +175,32 @@ export default function VendorProductsPage() {
       setError("");
       setSuccess("");
 
+      const vendorId =
+        typeof user?.vendor === "object"
+          ? user.vendor?.vendor_id || user.vendor?.id || user.vendor?._id
+          : user?.vendor;
+
       const payload = {
         name: form.name.trim(),
         price: Number(form.price),
         quantity: Number(form.quantity),
-        category: form.category.trim(),
-        vendor:
-          typeof user?.vendor === "object"
-            ? user.vendor?.id || user.vendor?._id
-            : user?.vendor,
+        category: form.category,
+        vendor: vendorId,
       };
 
       if (
         !payload.name ||
         !payload.category ||
+        !categories.includes(payload.category) ||
         !Number.isFinite(payload.price) ||
         payload.price <= 0 ||
         !Number.isSafeInteger(payload.quantity) ||
         payload.quantity < 0 ||
         !payload.vendor
       ) {
-        setError("Please enter valid product details.");
+        setError(
+          "Please enter valid product details and select one of your assigned categories.",
+        );
         return;
       }
 
@@ -176,7 +223,7 @@ export default function VendorProductsPage() {
       closeForm();
       await loadProducts();
     } catch (err) {
-      setError(err.message || "Unable to save product");
+      setError(err.message || "Unable to save product.");
     } finally {
       setSaving(false);
     }
@@ -215,14 +262,19 @@ export default function VendorProductsPage() {
 
       await loadProducts();
     } catch (err) {
-      setError(err.message || `Unable to ${action} product`);
+      setError(err.message || `Unable to ${action} product.`);
     } finally {
       setActionId(null);
     }
   };
 
   const filteredProducts = products.filter((product) => {
-    const matchesSearch = [product.name, product.category].some((value) =>
+    const productCategory =
+      typeof product.category === "object"
+        ? product.category?.name
+        : product.category;
+
+    const matchesSearch = [product.name, productCategory].some((value) =>
       String(value || "")
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -261,7 +313,7 @@ export default function VendorProductsPage() {
               const active = item.href === "/vendor/products";
 
               return (
-                <a
+                <Link
                   key={item.href}
                   href={item.href}
                   className={`flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
@@ -272,7 +324,7 @@ export default function VendorProductsPage() {
                 >
                   <span className="w-5 text-center text-lg">{item.icon}</span>
                   {item.label}
-                </a>
+                </Link>
               );
             })}
           </nav>
@@ -417,25 +469,56 @@ export default function VendorProductsPage() {
                   <label className="mb-2 block text-sm font-medium">
                     Category
                   </label>
-                  <input
+
+                  <select
                     name="category"
                     value={form.category}
                     onChange={handleFormChange}
                     required
-                    placeholder="Enter an existing category name"
-                    className="w-full rounded-lg border border-[#E5DFD3] px-4 py-3 text-sm outline-none focus:border-[#24483D]"
-                  />
+                    disabled={categoriesLoading || categories.length === 0}
+                    className="w-full rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 text-sm outline-none focus:border-[#24483D] disabled:cursor-not-allowed disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {categoriesLoading
+                        ? "Loading your categories..."
+                        : categories.length === 0
+                          ? "No categories assigned to your account"
+                          : "Select a category"}
+                    </option>
+
+                    {categories.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+
                   <p className="mt-2 text-xs text-[#777D76]">
-                    Enter a category that already exists in the system.
+                    Only categories assigned to your vendor account are shown.
                   </p>
+
+                  {categoryError && (
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-red-600">
+                      <span>{categoryError}</span>
+                      <button
+                        type="button"
+                        onClick={loadCategories}
+                        className="font-semibold underline"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="rounded-lg bg-[#24483D] px-5 py-3 text-sm font-medium text-white hover:bg-[#19382F] disabled:opacity-60"
+                  disabled={
+                    saving || categoriesLoading || categories.length === 0
+                  }
+                  className="rounded-lg bg-[#24483D] px-5 py-3 text-sm font-medium text-white hover:bg-[#19382F] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving
                     ? "Saving..."

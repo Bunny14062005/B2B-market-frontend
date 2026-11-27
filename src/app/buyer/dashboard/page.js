@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiRequest } from "@/lib/api";
 
 const navigation = [
   { label: "Overview", icon: "⌂", href: "/buyer/dashboard", active: true },
@@ -10,12 +11,16 @@ const navigation = [
   { label: "My Cart", icon: "🛒", href: "/buyer/cart" },
   { label: "My Orders", icon: "▤", href: "/buyer/orders" },
   { label: "Reviews", icon: "☆", href: "/buyer/reviews" },
-  { label: "Company Profile", icon: "▣", href: "/buyer/company" },
 ];
 
 export default function BuyerDashboard() {
   const router = useRouter();
+
   const [user, setUser] = useState(null);
+  const [ordersCount, setOrdersCount] = useState(null);
+  const [cartItemsCount, setCartItemsCount] = useState(null);
+  const [ordersError, setOrdersError] = useState("");
+  const [cartError, setCartError] = useState("");
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -35,6 +40,35 @@ export default function BuyerDashboard() {
       }
 
       setUser(parsedUser);
+
+      const loadOrders = async () => {
+        try {
+          const data = await apiRequest("/api/orders");
+
+          setOrdersCount(Number(data.count ?? data.orders?.length ?? 0));
+        } catch (err) {
+          setOrdersError(err.message || "Unable to load order count.");
+        }
+      };
+
+      const loadCart = async () => {
+        try {
+          const data = await apiRequest("/api/cart");
+          const items = data.cart?.items || [];
+
+          const totalItems = items.reduce(
+            (total, item) => total + Number(item.quantity || 0),
+            0,
+          );
+
+          setCartItemsCount(totalItems);
+        } catch (err) {
+          setCartError(err.message || "Unable to load cart count.");
+        }
+      };
+
+      loadOrders();
+      loadCart();
     } catch {
       sessionStorage.removeItem("token");
       sessionStorage.removeItem("user");
@@ -67,32 +101,20 @@ export default function BuyerDashboard() {
         </div>
 
         <nav className="flex-1 space-y-1 p-4">
-          {navigation.map((item) =>
-            item.href ? (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
-                  item.active
-                    ? "bg-forest text-white"
-                    : "text-muted hover:bg-background"
-                }`}
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </Link>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                disabled
-                className="flex w-full cursor-not-allowed items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium text-muted opacity-60"
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </button>
-            ),
-          )}
+          {navigation.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
+                item.active
+                  ? "bg-forest text-white"
+                  : "text-muted hover:bg-background"
+              }`}
+            >
+              <span className="text-lg">{item.icon}</span>
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="border-t border-border p-4">
@@ -127,14 +149,40 @@ export default function BuyerDashboard() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-lg border border-border bg-white p-6">
               <p className="text-sm text-muted">My Orders</p>
-              <p className="mt-3 text-3xl font-bold text-forest">—</p>
-              <p className="mt-2 text-xs text-muted">Your order history</p>
+
+              <p className="mt-3 text-3xl font-bold text-forest">
+                {ordersCount === null ? "—" : ordersCount}
+              </p>
+
+              <p className="mt-2 text-xs text-muted">
+                {ordersError || "Your total placed orders"}
+              </p>
+
+              <Link
+                href="/buyer/orders"
+                className="mt-3 inline-block text-sm font-semibold text-forest hover:underline"
+              >
+                View Orders →
+              </Link>
             </div>
 
             <div className="rounded-lg border border-border bg-white p-6">
               <p className="text-sm text-muted">Cart Items</p>
-              <p className="mt-3 text-3xl font-bold text-forest">—</p>
-              <p className="mt-2 text-xs text-muted">Products in your cart</p>
+
+              <p className="mt-3 text-3xl font-bold text-forest">
+                {cartItemsCount === null ? "—" : cartItemsCount}
+              </p>
+
+              <p className="mt-2 text-xs text-muted">
+                {cartError || "Total products in your cart"}
+              </p>
+
+              <Link
+                href="/buyer/cart"
+                className="mt-3 inline-block text-sm font-semibold text-forest hover:underline"
+              >
+                View Cart →
+              </Link>
             </div>
 
             <div className="rounded-lg border border-border bg-white p-6">
@@ -152,8 +200,8 @@ export default function BuyerDashboard() {
             </h3>
 
             <p className="mt-2 text-sm text-muted">
-              Your buyer account is ready. Product browsing, cart management,
-              and order tracking will be connected in the upcoming steps.
+              Your buyer account is ready. Browse wholesale products, manage
+              your cart, and track your orders from your dashboard.
             </p>
 
             <Link

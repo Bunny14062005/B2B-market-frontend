@@ -20,6 +20,7 @@ const navigation = [
 const emptyForm = {
   name: "",
   description: "",
+  vendor_id: "",
 };
 
 export default function AdminCategoriesPage() {
@@ -27,6 +28,8 @@ export default function AdminCategoriesPage() {
 
   const [admin, setAdmin] = useState(null);
   const [categories, setCategories] = useState([]);
+  const [vendors, setVendors] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
@@ -41,7 +44,6 @@ export default function AdminCategoriesPage() {
   const loadCategories = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
 
       const data = await apiRequest("/api/categories");
       setCategories(data.categories || []);
@@ -49,6 +51,15 @@ export default function AdminCategoriesPage() {
       setError(err.message || "Unable to load categories.");
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const loadVendors = useCallback(async () => {
+    try {
+      const data = await apiRequest("/api/vendors");
+      setVendors(data.vendors || []);
+    } catch (err) {
+      setError(err.message || "Unable to load vendors.");
     }
   }, []);
 
@@ -71,11 +82,20 @@ export default function AdminCategoriesPage() {
 
       setAdmin(user);
       loadCategories();
+      loadVendors();
     } catch {
       sessionStorage.clear();
       router.replace("/login");
     }
-  }, [router, loadCategories]);
+  }, [router, loadCategories, loadVendors]);
+
+  const getVendorName = (vendorId) => {
+    const vendor = vendors.find(
+      (item) => Number(item.vendor_id) === Number(vendorId),
+    );
+
+    return vendor?.company_name || "Unknown vendor";
+  };
 
   const filteredCategories = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -86,6 +106,8 @@ export default function AdminCategoriesPage() {
       (category) =>
         category.name?.toLowerCase().includes(term) ||
         category.description?.toLowerCase().includes(term) ||
+        category.vendor_name?.toLowerCase().includes(term) ||
+        String(category.vendor_id || "").includes(term) ||
         String(category.category_id || category._id).includes(term),
     );
   }, [categories, search]);
@@ -104,6 +126,7 @@ export default function AdminCategoriesPage() {
     setForm({
       name: category.name || "",
       description: category.description || "",
+      vendor_id: String(category.vendor_id || ""),
     });
 
     setError("");
@@ -137,9 +160,15 @@ export default function AdminCategoriesPage() {
       return;
     }
 
+    if (!form.vendor_id) {
+      setError("Please select a vendor for this category.");
+      return;
+    }
+
     const payload = {
       name: form.name.trim(),
       description: form.description.trim(),
+      vendor_id: Number(form.vendor_id),
     };
 
     try {
@@ -318,7 +347,7 @@ export default function AdminCategoriesPage() {
               <div>
                 <h3 className="font-bold text-[#24483D]">All Categories</h3>
                 <p className="mt-1 text-sm text-[#777D76]">
-                  Organize your wholesale product catalogue
+                  Organize your wholesale product catalogue by vendor
                 </p>
               </div>
 
@@ -332,7 +361,10 @@ export default function AdminCategoriesPage() {
                 />
 
                 <button
-                  onClick={loadCategories}
+                  onClick={() => {
+                    loadCategories();
+                    loadVendors();
+                  }}
                   className="rounded-lg border border-[#E5DFD3] px-4 py-2.5 text-sm font-medium text-[#24483D] hover:bg-[#F5F1E8]"
                 >
                   Refresh
@@ -355,10 +387,11 @@ export default function AdminCategoriesPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-175 text-left text-sm">
+                <table className="w-full min-w-200 text-left text-sm">
                   <thead className="bg-[#F5F1E8] text-xs uppercase tracking-wide text-[#777D76]">
                     <tr>
                       <th className="px-5 py-4">Category</th>
+                      <th className="px-5 py-4">Assigned Vendor</th>
                       <th className="px-5 py-4">Description</th>
                       <th className="px-5 py-4">Category ID</th>
                       <th className="px-5 py-4">Actions</th>
@@ -378,6 +411,11 @@ export default function AdminCategoriesPage() {
                             >
                               {category.name}
                             </button>
+                          </td>
+
+                          <td className="px-5 py-4 font-medium text-[#24483D]">
+                            {category.vendor_name ||
+                              getVendorName(category.vendor_id)}
                           </td>
 
                           <td className="max-w-sm px-5 py-4 text-[#777D76]">
@@ -428,7 +466,7 @@ export default function AdminCategoriesPage() {
                   {editingCategory ? "Edit Category" : "Add Category"}
                 </h3>
                 <p className="mt-1 text-sm text-[#777D76]">
-                  Enter the category information below
+                  Assign this category to a vendor
                 </p>
               </div>
 
@@ -459,6 +497,34 @@ export default function AdminCategoriesPage() {
 
               <div>
                 <label className="mb-2 block text-sm font-medium">
+                  Assign to Vendor
+                </label>
+
+                <select
+                  name="vendor_id"
+                  value={form.vendor_id}
+                  onChange={handleFormChange}
+                  required
+                  className="w-full rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 outline-none focus:border-[#24483D]"
+                >
+                  <option value="">Select a vendor</option>
+
+                  {vendors.map((vendor) => (
+                    <option key={vendor.vendor_id} value={vendor.vendor_id}>
+                      {vendor.company_name} (ID: {vendor.vendor_id})
+                    </option>
+                  ))}
+                </select>
+
+                {vendors.length === 0 && (
+                  <p className="mt-2 text-xs text-red-600">
+                    No vendors available. Check your vendor records.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">
                   Description
                 </label>
                 <textarea
@@ -483,7 +549,7 @@ export default function AdminCategoriesPage() {
 
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || vendors.length === 0}
                   className="rounded-lg bg-[#24483D] px-5 py-3 text-sm font-semibold text-white hover:bg-[#19372E] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving
@@ -523,6 +589,14 @@ export default function AdminCategoriesPage() {
                 <span className="text-[#777D76]">Category ID</span>
                 <span className="font-medium">
                   {selectedCategory.category_id || selectedCategory._id}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4 border-b border-[#E5DFD3] pb-3 text-sm">
+                <span className="text-[#777D76]">Assigned Vendor</span>
+                <span className="text-right font-medium">
+                  {selectedCategory.vendor_name ||
+                    getVendorName(selectedCategory.vendor_id)}
                 </span>
               </div>
 

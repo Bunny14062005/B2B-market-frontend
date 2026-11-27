@@ -11,7 +11,6 @@ const navigation = [
   { label: "My Cart", icon: "🛒", href: "/buyer/cart" },
   { label: "My Orders", icon: "▤", href: "/buyer/orders", active: true },
   { label: "Reviews", icon: "☆", href: "/buyer/reviews" },
-  { label: "Company Profile", icon: "▣", href: "/buyer/company" },
 ];
 
 export default function BuyerOrdersPage() {

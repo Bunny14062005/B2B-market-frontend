@@ -11,7 +11,6 @@ const navigation = [
   { label: "My Cart", icon: "🛒", href: "/buyer/cart", active: true },
   { label: "My Orders", icon: "▤", href: "/buyer/orders" },
   { label: "Reviews", icon: "☆", href: "/buyer/reviews" },
-  { label: "Company Profile", icon: "▣", href: "/buyer/company" },
 ];
 
 export default function BuyerCartPage() {
@@ -205,32 +204,20 @@ export default function BuyerCartPage() {
         </div>
 
         <nav className="flex-1 space-y-1 p-4">
-          {navigation.map((item) =>
-            item.href ? (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
-                  item.active
-                    ? "bg-forest text-white"
-                    : "text-muted hover:bg-background"
-                }`}
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </Link>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                disabled
-                className="flex w-full cursor-not-allowed items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium text-muted opacity-60"
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </button>
-            ),
-          )}
+          {navigation.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
+                item.active
+                  ? "bg-forest text-white"
+                  : "text-muted hover:bg-background"
+              }`}
+            >
+              <span className="text-lg">{item.icon}</span>
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="border-t border-border p-4">

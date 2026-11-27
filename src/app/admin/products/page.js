@@ -25,6 +25,16 @@ const emptyForm = {
   vendor: "",
 };
 
+const getVendorId = (vendor) => {
+  if (!vendor) return "";
+
+  if (typeof vendor === "object") {
+    return String(vendor.vendor_id || vendor._id || vendor.id || "");
+  }
+
+  return String(vendor);
+};
+
 export default function AdminProductsPage() {
   const router = useRouter();
 
@@ -91,6 +101,15 @@ export default function AdminProductsPage() {
     }
   }, [router, loadData]);
 
+  // Only show categories assigned to the selected vendor.
+  const filteredCategories = useMemo(() => {
+    if (!form.vendor) return [];
+
+    return categories.filter(
+      (category) => Number(category.vendor_id) === Number(form.vendor),
+    );
+  }, [categories, form.vendor]);
+
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -120,6 +139,8 @@ export default function AdminProductsPage() {
   };
 
   const openEditForm = (product) => {
+    const vendorId = getVendorId(product.vendor || product.vendor_id);
+
     setEditingProduct(product);
 
     setForm({
@@ -127,7 +148,7 @@ export default function AdminProductsPage() {
       price: String(product.price ?? ""),
       quantity: String(product.quantity ?? ""),
       category: product.category || "",
-      vendor: String(product.vendor?._id || ""),
+      vendor: vendorId,
     });
 
     setError("");
@@ -147,6 +168,10 @@ export default function AdminProductsPage() {
     setForm((current) => ({
       ...current,
       [name]: value,
+
+      // A category selected for one vendor must not
+      // remain selected when a different vendor is chosen.
+      ...(name === "vendor" ? { category: "" } : {}),
     }));
   };
 
@@ -158,6 +183,16 @@ export default function AdminProductsPage() {
 
     if (!form.name.trim() || !form.category || !form.vendor) {
       setError("Please complete all product fields.");
+      return;
+    }
+
+    // Validate the selected category against the selected vendor.
+    const categoryBelongsToVendor = filteredCategories.some(
+      (category) => category.name === form.category,
+    );
+
+    if (!categoryBelongsToVendor) {
+      setError("Please select a category assigned to this vendor.");
       return;
     }
 
@@ -559,29 +594,6 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Category
-                </label>
-                <select
-                  name="category"
-                  value={form.category}
-                  onChange={handleFormChange}
-                  required
-                  className="w-full rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 outline-none focus:border-[#24483D]"
-                >
-                  <option value="">Select category</option>
-                  {categories.map((category) => (
-                    <option
-                      key={category.category_id || category._id}
-                      value={category.name}
-                    >
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
                 <label className="mb-2 block text-sm font-medium">Vendor</label>
                 <select
                   name="vendor"
@@ -591,15 +603,51 @@ export default function AdminProductsPage() {
                   className="w-full rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 outline-none focus:border-[#24483D]"
                 >
                   <option value="">Select vendor</option>
-                  {vendors.map((vendor) => (
+                  {vendors.map((vendor) => {
+                    const vendorId = getVendorId(vendor);
+
+                    return (
+                      <option key={vendorId} value={vendorId}>
+                        {vendor.company_name || vendor.companyName}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Category
+                </label>
+                <select
+                  name="category"
+                  value={form.category}
+                  onChange={handleFormChange}
+                  required
+                  disabled={!form.vendor || filteredCategories.length === 0}
+                  className="w-full rounded-lg border border-[#E5DFD3] bg-white px-4 py-3 outline-none focus:border-[#24483D] disabled:cursor-not-allowed disabled:bg-gray-100"
+                >
+                  <option value="">
+                    {!form.vendor
+                      ? "Select a vendor first"
+                      : filteredCategories.length === 0
+                        ? "No categories assigned to this vendor"
+                        : "Select category"}
+                  </option>
+
+                  {filteredCategories.map((category) => (
                     <option
-                      key={vendor.vendor_id || vendor._id}
-                      value={vendor.vendor_id || vendor._id}
+                      key={category.category_id || category._id}
+                      value={category.name}
                     >
-                      {vendor.company_name || vendor.companyName}
+                      {category.name}
                     </option>
                   ))}
                 </select>
+
+                <p className="mt-1 text-xs text-[#777D76]">
+                  Only categories assigned to the selected vendor are shown.
+                </p>
               </div>
 
               <div className="flex flex-col-reverse gap-3 border-t border-[#E5DFD3] pt-5 sm:flex-row sm:justify-end">

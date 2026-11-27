@@ -37,10 +37,24 @@ export default function RegisterPage() {
     setError("");
     setLoading(true);
 
+    const registrationData = {
+      name: formData.name,
+      email: formData.email,
+      password: formData.password,
+      phone: formData.phone,
+      role: formData.role,
+    };
+
+    if (formData.role === "vendor") {
+      registrationData.companyName = formData.companyName;
+      registrationData.address = formData.address;
+      registrationData.businessType = formData.businessType;
+    }
+
     try {
       const data = await apiRequest("/api/users/register", {
         method: "POST",
-        body: JSON.stringify(formData),
+        body: JSON.stringify(registrationData),
       });
 
       if (!data.success) {
@@ -71,7 +85,9 @@ export default function RegisterPage() {
           </h1>
 
           <p className="mt-2 text-sm text-muted">
-            Register your business and get started.
+            {formData.role === "vendor"
+              ? "Register your business and start selling."
+              : "Create your buyer account and get started."}
           </p>
 
           <form onSubmit={handleRegister} className="mt-8 space-y-5">
@@ -152,50 +168,54 @@ export default function RegisterPage() {
               </select>
             </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Company name
-              </label>
-              <input
-                type="text"
-                name="companyName"
-                value={formData.companyName}
-                onChange={handleChange}
-                placeholder="Enter your company name"
-                required
-                className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
-              />
-            </div>
+            {formData.role === "vendor" && (
+              <>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold">
+                    Company name
+                  </label>
+                  <input
+                    type="text"
+                    name="companyName"
+                    value={formData.companyName}
+                    onChange={handleChange}
+                    placeholder="Enter your company name"
+                    required
+                    className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Business address
-              </label>
-              <textarea
-                name="address"
-                value={formData.address}
-                onChange={handleChange}
-                placeholder="Enter your business address"
-                rows={3}
-                required
-                className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
-              />
-            </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold">
+                    Business address
+                  </label>
+                  <textarea
+                    name="address"
+                    value={formData.address}
+                    onChange={handleChange}
+                    placeholder="Enter your business address"
+                    rows={3}
+                    required
+                    className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Business type
-              </label>
-              <input
-                type="text"
-                name="businessType"
-                value={formData.businessType}
-                onChange={handleChange}
-                placeholder="e.g. Wholesale, Retail, Manufacturing"
-                required
-                className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
-              />
-            </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold">
+                    Business type
+                  </label>
+                  <input
+                    type="text"
+                    name="businessType"
+                    value={formData.businessType}
+                    onChange={handleChange}
+                    placeholder="e.g. Wholesale, Retail, Manufacturing"
+                    required
+                    className="w-full rounded-md border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
+              </>
+            )}
 
             {error && (
               <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">

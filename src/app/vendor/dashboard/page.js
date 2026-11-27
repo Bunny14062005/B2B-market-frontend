@@ -60,18 +60,11 @@ export default function VendorDashboardPage() {
 
       const [orderData, productData] = await Promise.all([
         apiRequest("/api/orders/vendor/my-orders"),
-        apiRequest("/api/products"),
+        apiRequest("/api/products/vendor/my-products"),
       ]);
 
       setOrders(orderData.orders || []);
-
-      const vendorId = JSON.parse(sessionStorage.getItem("user")).vendor?.id;
-
-      const vendorProducts = (productData.products || []).filter(
-        (product) => Number(product.vendor?._id) === Number(vendorId),
-      );
-
-      setProducts(vendorProducts);
+      setProducts(productData.products || []);
     } catch (err) {
       setError(err.message || "Unable to load dashboard");
     } finally {
@@ -197,7 +190,7 @@ export default function VendorDashboardPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "My Products", value: products.length },
+            { label: "Total Products", value: products.length },
             { label: "Total Orders", value: orders.length },
             { label: "Pending Orders", value: pendingOrders.length },
             { label: "Delivered Orders", value: deliveredOrders.length },
