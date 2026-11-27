@@ -39,6 +39,7 @@ export default function CompanyManagementPage() {
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [currentPage, setCurrentPage] = useState(1);
+
   const itemsPerPage = 8;
 
   const loadCompanies = useCallback(async () => {
@@ -79,6 +80,16 @@ export default function CompanyManagementPage() {
     }
   }, [router, loadCompanies]);
 
+  const vendorCompanies = useMemo(
+    () => companies.filter((company) => company.recordType === "vendor"),
+    [companies],
+  );
+
+  const adminCompanies = useMemo(
+    () => companies.filter((company) => company.recordType !== "vendor"),
+    [companies],
+  );
+
   const filteredCompanies = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -88,9 +99,14 @@ export default function CompanyManagementPage() {
       [
         company._id,
         company.companyName,
+        company.contactName,
         company.email,
         company.phone,
         company.address,
+        company.businessType,
+        company.recordType === "vendor"
+          ? "registered vendor"
+          : "admin-created company",
       ].some((value) =>
         String(value || "")
           .toLowerCase()
@@ -122,6 +138,8 @@ export default function CompanyManagementPage() {
   };
 
   const openEditModal = (company) => {
+    if (company.recordType === "vendor") return;
+
     setSelectedCompany(company);
     setForm({
       companyName: company.companyName || "",
@@ -172,6 +190,14 @@ export default function CompanyManagementPage() {
       return;
     }
 
+    if (
+      modal === "edit" &&
+      (!selectedCompany || selectedCompany.recordType === "vendor")
+    ) {
+      setError("Vendor company profiles cannot be edited here.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -202,6 +228,8 @@ export default function CompanyManagementPage() {
   };
 
   const handleDelete = async (company) => {
+    if (company.recordType === "vendor") return;
+
     const confirmed = window.confirm(
       `Are you sure you want to delete ${company.companyName}? This action cannot be undone.`,
     );
@@ -299,7 +327,7 @@ export default function CompanyManagementPage() {
             Company Management
           </h2>
           <p className="mt-1 text-sm text-[#777D76]">
-            Manage all registered companies.
+            View vendor-registered companies and manage other company records.
           </p>
         </header>
 
@@ -316,24 +344,34 @@ export default function CompanyManagementPage() {
             </div>
           )}
 
-          <div className="mb-6 grid gap-4 sm:grid-cols-2">
+          <div className="mb-6 grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-[#E5DFD3] bg-white p-5">
               <p className="text-sm text-[#777D76]">Total Companies</p>
               <p className="mt-2 text-3xl font-semibold text-[#24483D]">
                 {companies.length}
               </p>
+              <p className="mt-1 text-xs text-[#777D76]">All company records</p>
+            </div>
+
+            <div className="rounded-xl border border-[#E5DFD3] bg-white p-5">
+              <p className="text-sm text-[#777D76]">
+                Registered Vendor Companies
+              </p>
+              <p className="mt-2 text-3xl font-semibold text-[#24483D]">
+                {vendorCompanies.length}
+              </p>
               <p className="mt-1 text-xs text-[#777D76]">
-                Registered company records
+                Companies registered by vendors
               </p>
             </div>
 
             <div className="rounded-xl border border-[#E5DFD3] bg-white p-5">
-              <p className="text-sm text-[#777D76]">Matching Companies</p>
+              <p className="text-sm text-[#777D76]">Admin-Created Companies</p>
               <p className="mt-2 text-3xl font-semibold text-[#343A36]">
-                {filteredCompanies.length}
+                {adminCompanies.length}
               </p>
               <p className="mt-1 text-xs text-[#777D76]">
-                Based on your current search
+                Manually created records
               </p>
             </div>
           </div>
@@ -345,7 +383,7 @@ export default function CompanyManagementPage() {
                   Registered Companies
                 </h3>
                 <p className="mt-1 text-sm text-[#777D76]">
-                  View and manage company records.
+                  Vendor registrations and admin-created company records.
                 </p>
               </div>
 
@@ -389,11 +427,12 @@ export default function CompanyManagementPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-225 text-left">
+                  <table className="w-full min-w-250 text-left">
                     <thead className="bg-[#F8F7F4] text-xs uppercase tracking-wide text-[#777D76]">
                       <tr>
                         <th className="px-5 py-4 font-semibold">ID</th>
                         <th className="px-5 py-4 font-semibold">Company</th>
+                        <th className="px-5 py-4 font-semibold">Type</th>
                         <th className="px-5 py-4 font-semibold">Email</th>
                         <th className="px-5 py-4 font-semibold">Phone</th>
                         <th className="px-5 py-4 font-semibold">Address</th>
@@ -404,59 +443,86 @@ export default function CompanyManagementPage() {
                     </thead>
 
                     <tbody className="divide-y divide-[#E5DFD3]">
-                      {paginatedCompanies.map((company) => (
-                        <tr
-                          key={company._id}
-                          className="transition hover:bg-[#FAF9F6]"
-                        >
-                          <td className="px-5 py-4 text-sm text-[#777D76]">
-                            #{company._id}
-                          </td>
+                      {paginatedCompanies.map((company) => {
+                        const isVendor = company.recordType === "vendor";
 
-                          <td className="px-5 py-4">
-                            <p className="font-medium text-[#343A36]">
-                              {company.companyName}
-                            </p>
-                          </td>
+                        return (
+                          <tr
+                            key={`${company.recordType}-${company._id}`}
+                            className="transition hover:bg-[#FAF9F6]"
+                          >
+                            <td className="px-5 py-4 text-sm text-[#777D76]">
+                              #{company._id}
+                            </td>
 
-                          <td className="px-5 py-4 text-sm text-[#777D76]">
-                            {company.email}
-                          </td>
+                            <td className="px-5 py-4">
+                              <p className="font-medium text-[#343A36]">
+                                {company.companyName}
+                              </p>
+                              {isVendor && company.contactName && (
+                                <p className="mt-1 text-xs text-[#777D76]">
+                                  Contact: {company.contactName}
+                                </p>
+                              )}
+                            </td>
 
-                          <td className="px-5 py-4 text-sm text-[#777D76]">
-                            {company.phone}
-                          </td>
-
-                          <td className="max-w-50 truncate px-5 py-4 text-sm text-[#777D76]">
-                            {company.address}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <div className="flex justify-end gap-2">
-                              <button
-                                onClick={() => openDetailsModal(company)}
-                                className="rounded-lg border border-[#E5DFD3] px-3 py-2 text-xs font-medium text-[#343A36] hover:bg-[#F5F1E8]"
+                            <td className="px-5 py-4">
+                              <span
+                                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                                  isVendor
+                                    ? "bg-[#E8F0EA] text-[#24483D]"
+                                    : "bg-[#F2EEE5] text-[#756342]"
+                                }`}
                               >
-                                View
-                              </button>
+                                {isVendor
+                                  ? "Registered Vendor"
+                                  : "Admin-Created"}
+                              </span>
+                            </td>
 
-                              <button
-                                onClick={() => openEditModal(company)}
-                                className="rounded-lg border border-[#24483D]/20 px-3 py-2 text-xs font-medium text-[#24483D] hover:bg-[#24483D]/5"
-                              >
-                                Edit
-                              </button>
+                            <td className="px-5 py-4 text-sm text-[#777D76]">
+                              {company.email}
+                            </td>
 
-                              <button
-                                onClick={() => handleDelete(company)}
-                                className="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            <td className="px-5 py-4 text-sm text-[#777D76]">
+                              {company.phone}
+                            </td>
+
+                            <td className="max-w-50 truncate px-5 py-4 text-sm text-[#777D76]">
+                              {company.address}
+                            </td>
+
+                            <td className="px-5 py-4">
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  onClick={() => openDetailsModal(company)}
+                                  className="rounded-lg border border-[#E5DFD3] px-3 py-2 text-xs font-medium text-[#343A36] hover:bg-[#F5F1E8]"
+                                >
+                                  View
+                                </button>
+
+                                {!isVendor && (
+                                  <>
+                                    <button
+                                      onClick={() => openEditModal(company)}
+                                      className="rounded-lg border border-[#24483D]/20 px-3 py-2 text-xs font-medium text-[#24483D] hover:bg-[#24483D]/5"
+                                    >
+                                      Edit
+                                    </button>
+
+                                    <button
+                                      onClick={() => handleDelete(company)}
+                                      className="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                                    >
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -533,8 +599,20 @@ export default function CompanyManagementPage() {
             {modal === "details" ? (
               <div className="space-y-5 p-6">
                 {[
+                  [
+                    "Record Type",
+                    selectedCompany?.recordType === "vendor"
+                      ? "Registered Vendor"
+                      : "Admin-Created Company",
+                  ],
                   ["Company ID", `#${selectedCompany?._id}`],
                   ["Company Name", selectedCompany?.companyName],
+                  ...(selectedCompany?.recordType === "vendor"
+                    ? [
+                        ["Contact Person", selectedCompany?.contactName],
+                        ["Business Type", selectedCompany?.businessType],
+                      ]
+                    : []),
                   ["Email", selectedCompany?.email],
                   ["Phone", selectedCompany?.phone],
                   ["Address", selectedCompany?.address],
@@ -567,6 +645,13 @@ export default function CompanyManagementPage() {
                     </p>
                   </div>
                 ))}
+
+                {selectedCompany?.recordType === "vendor" && (
+                  <p className="rounded-lg bg-[#F5F1E8] p-3 text-sm text-[#24483D]">
+                    This company profile is managed by its registered vendor. To
+                    make changes, use the Vendors section.
+                  </p>
+                )}
 
                 <div className="flex justify-end">
                   <button
