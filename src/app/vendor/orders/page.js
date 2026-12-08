@@ -8,6 +8,7 @@ const navigation = [
   { label: "Overview", href: "/vendor/dashboard", icon: "◫" },
   { label: "Company Profile", href: "/vendor/company", icon: "▤" },
   { label: "Products", href: "/vendor/products", icon: "□" },
+  { label: "Categories", href: "/vendor/categories", icon: "▦" },
   { label: "Orders", href: "/vendor/orders", icon: "▣" },
   { label: "Reviews", href: "/vendor/reviews", icon: "☆" },
 ];

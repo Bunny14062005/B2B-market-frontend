@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
@@ -18,15 +18,45 @@ const navigation = [
   { label: "Reviews", icon: "☆", href: "/buyer/reviews" },
 ];
 
+const getCategoryName = (product) => {
+  if (typeof product.category === "string") {
+    return product.category.trim();
+  }
+
+  return (
+    product.category?.name ||
+    product.category?.categoryName ||
+    ""
+  ).trim();
+};
+
 export default function BuyerProductsPage() {
   const router = useRouter();
 
   const [products, setProducts] = useState([]);
-  const [buyer, setBuyer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [addingId, setAddingId] = useState(null);
+  const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const fetchProducts = useCallback(async () => {
+    try {
+      setError("");
+
+      const data = await apiRequest("/api/products");
+
+      if (!data.success) {
+        throw new Error(data.message || "Unable to load products");
+      }
+
+      setProducts(data.products || []);
+    } catch (err) {
+      setError(err.message || "Failed to load products");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -44,33 +74,43 @@ export default function BuyerProductsPage() {
         router.replace("/login");
         return;
       }
-
-      setBuyer(parsedUser);
     } catch {
       router.replace("/login");
       return;
     }
 
     fetchProducts();
-  }, [router]);
+  }, [router, fetchProducts]);
 
-  const fetchProducts = async () => {
-    try {
-      setError("");
+  const categories = useMemo(() => {
+    const categoryMap = new Map();
 
-      const data = await apiRequest("/api/products");
+    products.forEach((product) => {
+      const categoryName = getCategoryName(product);
 
-      if (!data.success) {
-        throw new Error(data.message || "Unable to load products");
+      if (categoryName) {
+        const key = categoryName.toLowerCase();
+
+        if (!categoryMap.has(key)) {
+          categoryMap.set(key, categoryName);
+        }
       }
+    });
 
-      setProducts(data.products || []);
-    } catch (error) {
-      setError(error.message || "Failed to load products");
-    } finally {
-      setLoading(false);
+    return Array.from(categoryMap.values()).sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    if (selectedCategory === "All Categories") {
+      return products;
     }
-  };
+
+    return products.filter(
+      (product) =>
+        getCategoryName(product).toLowerCase() ===
+        selectedCategory.toLowerCase(),
+    );
+  }, [products, selectedCategory]);
 
   const handleAddToCart = async (productId) => {
     setError("");
@@ -87,8 +127,8 @@ export default function BuyerProductsPage() {
       });
 
       setSuccess(data.message || "Product added to cart successfully");
-    } catch (error) {
-      setError(error.message || "Failed to add product to cart");
+    } catch (err) {
+      setError(err.message || "Failed to add product to cart");
     } finally {
       setAddingId(null);
     }
@@ -111,32 +151,20 @@ export default function BuyerProductsPage() {
         </div>
 
         <nav className="flex-1 space-y-1 p-4">
-          {navigation.map((item) =>
-            item.href ? (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
-                  item.active
-                    ? "bg-forest text-white"
-                    : "text-muted hover:bg-background"
-                }`}
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </Link>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                disabled
-                className="flex w-full cursor-not-allowed items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium text-muted opacity-60"
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </button>
-            ),
-          )}
+          {navigation.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium ${
+                item.active
+                  ? "bg-forest text-white"
+                  : "text-muted hover:bg-background"
+              }`}
+            >
+              <span className="text-lg">{item.icon}</span>
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="border-t border-border p-4">
@@ -161,7 +189,7 @@ export default function BuyerProductsPage() {
             </h1>
 
             <p className="mt-2 text-sm text-muted">
-              Explore products available from our vendors.
+              Explore products from different vendors and browse by category.
             </p>
           </div>
 
@@ -198,81 +226,155 @@ export default function BuyerProductsPage() {
 
           {!loading && products.length > 0 && (
             <>
-              <p className="mb-5 text-sm text-muted">
-                {products.length} products found
-              </p>
+              <section className="mb-8 rounded-lg border border-border bg-white p-5">
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-graphite">
+                    Browse by Category
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Select a category to view matching products from all
+                    vendors.
+                  </p>
+                </div>
 
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {products.map((product) => (
-                  <article
-                    key={product._id}
-                    className="rounded-lg border border-border bg-white p-6"
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory("All Categories")}
+                    className={`rounded-md border px-4 py-2.5 text-sm font-medium transition ${
+                      selectedCategory === "All Categories"
+                        ? "border-forest bg-forest text-white"
+                        : "border-border bg-white text-muted hover:border-forest hover:text-forest"
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-medium text-muted">
-                          {product.category}
-                        </p>
+                    All Categories
+                  </button>
 
-                        <h2 className="mt-2 text-lg font-bold text-foreground">
-                          {product.name}
-                        </h2>
-                      </div>
-
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          product.isAvailable
-                            ? "bg-green-50 text-green-700"
-                            : "bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {product.isAvailable ? "Available" : "Unavailable"}
-                      </span>
-                    </div>
-
-                    <p className="mt-5 text-2xl font-bold text-forest">
-                      ₹{Number(product.price).toLocaleString("en-IN")}
-                    </p>
-
-                    <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted">Stock</span>
-                        <span className="font-medium">
-                          {product.quantity} units
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted">Vendor</span>
-                        <span className="text-right font-medium">
-                          {product.vendor?.companyName || "Not available"}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted">Rating</span>
-                        <span className="font-medium">
-                          {Number(product.averageRating || 0).toFixed(1)} / 5 (
-                          {product.numReviews || 0} reviews)
-                        </span>
-                      </div>
-                    </div>
-
+                  {categories.map((category) => (
                     <button
+                      key={category}
                       type="button"
-                      onClick={() => handleAddToCart(product._id)}
-                      disabled={
-                        !product.isAvailable ||
-                        product.quantity <= 0 ||
-                        addingId !== null
-                      }
-                      className="mt-6 w-full rounded-md bg-forest px-4 py-3 text-sm font-semibold text-white hover:bg-[#19382F] disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => setSelectedCategory(category)}
+                      className={`rounded-md border px-4 py-2.5 text-sm font-medium transition ${
+                        selectedCategory === category
+                          ? "border-forest bg-forest text-white"
+                          : "border-border bg-white text-muted hover:border-forest hover:text-forest"
+                      }`}
                     >
-                      {addingId === product._id ? "Adding..." : "Add to Cart"}
+                      {category}
                     </button>
-                  </article>
-                ))}
+                  ))}
+                </div>
+              </section>
+
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-graphite">
+                    {selectedCategory === "All Categories"
+                      ? "All Products"
+                      : selectedCategory}
+                  </h2>
+
+                  <p className="mt-1 text-sm text-muted">
+                    {filteredProducts.length}{" "}
+                    {filteredProducts.length === 1 ? "product" : "products"}{" "}
+                    found
+                  </p>
+                </div>
+
+                {selectedCategory !== "All Categories" && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory("All Categories")}
+                    className="text-sm font-medium text-forest hover:underline"
+                  >
+                    Clear category filter
+                  </button>
+                )}
               </div>
+
+              {filteredProducts.length === 0 ? (
+                <div className="rounded-lg border border-border bg-white p-10 text-center">
+                  <p className="font-medium text-graphite">
+                    No products found in this category.
+                  </p>
+                  <p className="mt-2 text-sm text-muted">
+                    Try selecting another category.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredProducts.map((product) => (
+                    <article
+                      key={product._id}
+                      className="rounded-lg border border-border bg-white p-6"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-medium text-muted">
+                            {getCategoryName(product) || "Uncategorized"}
+                          </p>
+
+                          <h2 className="mt-2 text-lg font-bold text-foreground">
+                            {product.name}
+                          </h2>
+                        </div>
+
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            product.isAvailable
+                              ? "bg-green-50 text-green-700"
+                              : "bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {product.isAvailable ? "Available" : "Unavailable"}
+                        </span>
+                      </div>
+
+                      <p className="mt-5 text-2xl font-bold text-forest">
+                        ₹{Number(product.price).toLocaleString("en-IN")}
+                      </p>
+
+                      <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted">Stock</span>
+                          <span className="font-medium">
+                            {product.quantity} units
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted">Vendor</span>
+                          <span className="text-right font-medium">
+                            {product.vendor?.companyName || "Not available"}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted">Rating</span>
+                          <span className="font-medium">
+                            {Number(product.averageRating || 0).toFixed(1)} / 5
+                            ({product.numReviews || 0} reviews)
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleAddToCart(product._id)}
+                        disabled={
+                          !product.isAvailable ||
+                          product.quantity <= 0 ||
+                          addingId !== null
+                        }
+                        className="mt-6 w-full rounded-md bg-forest px-4 py-3 text-sm font-semibold text-white hover:bg-[#19382F] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {addingId === product._id ? "Adding..." : "Add to Cart"}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>
