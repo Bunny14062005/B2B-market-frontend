@@ -17,6 +17,13 @@ const navigation = [
   { label: "Company", icon: "▧", href: "/admin/company" },
 ];
 
+const emptyAdminForm = {
+  name: "",
+  email: "",
+  phone: "",
+  password: "",
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
 
@@ -27,6 +34,10 @@ export default function AdminUsersPage() {
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const [showAdminForm, setShowAdminForm] = useState(false);
+  const [adminForm, setAdminForm] = useState(emptyAdminForm);
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -87,6 +98,34 @@ export default function AdminUsersPage() {
       fetchUsers();
     }
   }, [admin, fetchUsers]);
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+
+    try {
+      setCreatingAdmin(true);
+      setError("");
+      setMessage("");
+
+      const response = await apiRequest("/api/admin/admins", {
+        method: "POST",
+        body: JSON.stringify(adminForm),
+      });
+
+      setMessage(response.message || "New admin account created successfully.");
+
+      setAdminForm(emptyAdminForm);
+      setShowAdminForm(false);
+
+      if (filter === "all" || filter === "admin") {
+        await fetchUsers();
+      }
+    } catch (err) {
+      setError(err.message || "Unable to create admin account");
+    } finally {
+      setCreatingAdmin(false);
+    }
+  };
 
   const handleStatusChange = async (user) => {
     const newStatus = !user.isActive;
@@ -188,16 +227,29 @@ export default function AdminUsersPage() {
 
       <section className="min-w-0 flex-1 p-5 md:ml-64 md:p-9">
         <div className="mx-auto max-w-7xl">
-          <div className="mb-8">
-            <p className="text-sm text-muted">Administration / Management</p>
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm text-muted">Administration / Management</p>
 
-            <h2 className="mt-2 text-3xl font-semibold text-foreground">
-              Users Management
-            </h2>
+              <h2 className="mt-2 text-3xl font-semibold text-foreground">
+                Users Management
+              </h2>
 
-            <p className="mt-2 text-sm text-muted">
-              View and manage all registered marketplace accounts.
-            </p>
+              <p className="mt-2 text-sm text-muted">
+                View and manage all registered marketplace accounts.
+              </p>
+            </div>
+
+            <button
+              onClick={() => {
+                setShowAdminForm(!showAdminForm);
+                setError("");
+                setMessage("");
+              }}
+              className="rounded-lg bg-forest px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+            >
+              {showAdminForm ? "Close Form" : "+ Create Admin"}
+            </button>
           </div>
 
           {error && (
@@ -210,6 +262,122 @@ export default function AdminUsersPage() {
             <div className="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               {message}
             </div>
+          )}
+
+          {showAdminForm && (
+            <form
+              onSubmit={handleCreateAdmin}
+              className="mb-6 rounded-xl border border-border bg-white p-6"
+            >
+              <div className="mb-5">
+                <h3 className="text-lg font-semibold text-foreground">
+                  Create New Admin
+                </h3>
+                <p className="mt-1 text-sm text-muted">
+                  Create a new administrator account for the marketplace.
+                </p>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={adminForm.name}
+                    onChange={(e) =>
+                      setAdminForm({
+                        ...adminForm,
+                        name: e.target.value,
+                      })
+                    }
+                    placeholder="Enter admin name"
+                    className="w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={adminForm.email}
+                    onChange={(e) =>
+                      setAdminForm({
+                        ...adminForm,
+                        email: e.target.value,
+                      })
+                    }
+                    placeholder="admin@example.com"
+                    className="w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={adminForm.phone}
+                    onChange={(e) =>
+                      setAdminForm({
+                        ...adminForm,
+                        phone: e.target.value,
+                      })
+                    }
+                    placeholder="Enter phone number"
+                    className="w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-foreground">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={adminForm.password}
+                    onChange={(e) =>
+                      setAdminForm({
+                        ...adminForm,
+                        password: e.target.value,
+                      })
+                    }
+                    placeholder="Minimum 8 characters"
+                    className="w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-forest"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={creatingAdmin}
+                  className="rounded-lg bg-forest px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                >
+                  {creatingAdmin ? "Creating..." : "Create Admin Account"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAdminForm(false);
+                    setAdminForm(emptyAdminForm);
+                  }}
+                  className="rounded-lg border border-border px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-background"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           )}
 
           <div className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-border bg-white p-5 sm:flex-row sm:items-center">
